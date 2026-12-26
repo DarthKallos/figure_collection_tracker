@@ -144,7 +144,7 @@ class ScanViewModel(
     /** Returns false only when nothing was found and [nextTry] should be searched instead. */
     private suspend fun lookUpBarcode(code: String, nextTry: String = ""): Boolean {
         state.value = ScanState.Working("Looking up barcode $code…")
-        val result = FigureLookup.byBarcode(code)
+        val result = FigureLookup.byBarcode(app, code, ::showWait)
         barcode = code
         if (result.candidates.isEmpty() && result.problem == null && nextTry.isNotBlank()) return false
         state.value = ScanState.Results(
@@ -157,6 +157,12 @@ class ScanViewModel(
         return true
     }
 
+    private fun showWait(seconds: Int) {
+        state.value = ScanState.Working(
+            "The free database allows a few searches at a time. Continuing in $seconds second${if (seconds == 1) "" else "s"}…"
+        )
+    }
+
     private suspend fun runSearch(text: String) {
         if (FigureLookup.isBarcode(text)) {
             lookUpBarcode(text.filter(Char::isDigit))
@@ -164,7 +170,7 @@ class ScanViewModel(
         }
         val link = PageReader.findLink(text)
         state.value = ScanState.Working(if (link != null) "Reading the page…" else "Searching for “$text”…")
-        val result = FigureLookup.search(app, text)
+        val result = FigureLookup.search(app, text, ::showWait)
         state.value = ScanState.Results(
             result.candidates,
             null,

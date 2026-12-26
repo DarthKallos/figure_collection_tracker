@@ -11,13 +11,14 @@ import kotlinx.coroutines.withContext
  */
 object FigureLookup {
 
-    suspend fun byBarcode(code: String): LookupResult = withContext(Dispatchers.IO) {
-        val result = BarcodeDatabase.byBarcode(code)
+    /** [onWait] is told the seconds left when a database's short-term limit has to pass first. */
+    suspend fun byBarcode(context: Context, code: String, onWait: (Int) -> Unit = {}): LookupResult {
+        val result = ProductSearch.get(context).byBarcode(code, onWait)
         // Keep the number that was scanned, not the database's version of it
-        result.copy(candidates = result.candidates.map { it.copy(barcode = code) })
+        return result.copy(candidates = result.candidates.map { it.copy(barcode = code) })
     }
 
-    suspend fun search(context: Context, query: String): LookupResult = withContext(Dispatchers.IO) {
+    suspend fun search(context: Context, query: String, onWait: (Int) -> Unit = {}): LookupResult = withContext(Dispatchers.IO) {
         PageReader.findLink(query)?.let { return@withContext PageReader.read(it) }
 
         val amiibo = AmiiboCatalog.search(AmiiboCatalog.all(context), query)
@@ -25,7 +26,7 @@ object FigureLookup {
         if (amiibo.isNotEmpty() && query.contains("amiibo", ignoreCase = true)) {
             return@withContext LookupResult(amiibo)
         }
-        val products = BarcodeDatabase.byName(query)
+        val products = ProductSearch.get(context).byName(query, onWait)
         // Shop listings first: for most names the amiibo are the long shot
         LookupResult(products.candidates + amiibo.take(12), products.problem)
     }

@@ -41,7 +41,11 @@ app/src/main/java/com/example/figfolio/
 ├── data/                     Room database, photos, CSV export and import
 ├── lookup/
 │   ├── FigureLookup.kt       decides where to look
+│   ├── ProductSearch.kt      remembers answers, waits out limits, uses the backup database
+│   ├── LookupCache.kt        the remembered answers
+│   ├── Pacer.kt              spaces out requests
 │   ├── BarcodeDatabase.kt    UPCitemdb
+│   ├── UpcDatabase.kt        UPCDatabase.org (optional)
 │   ├── AmiiboCatalog.kt      built-in amiibo list
 │   ├── PageReader.kt         details from a web page
 │   ├── TitleParser.kt        line, number, maker and scale from a shop title
@@ -51,6 +55,13 @@ app/src/main/java/com/example/figfolio/
 
 ## Notes
 - **UPCitemdb limits:** the free service allows about 100 lookups a day, of which 20 can be searches by name.
+  It also limits how many can be sent within a minute, so Figfolio waits for its turn when needed.
+- **Remembered lookups:** answers are kept in the app's cache for 60 days (3 days if nothing was found), so repeating a
+  search is free. Only text and picture links are kept, up to 300 answers or 5 MB, and the least recently used go first.
+  The collection is stored separately and is never affected.
+- **Backup database (optional):** with a free [UPCDatabase.org](https://upcdatabase.org/apikeys) key saved in Settings,
+  Figfolio asks there when UPCitemdb has no answer. The free plan allows 100 lookups and 25 searches a day.
+  The key is stored only in the app's own settings, never in this repository.
 - **amiibo list:** from [AmiiboAPI](https://github.com/N3evin/AmiiboAPI), MIT license, up to December 2025.
   The license is in `app/src/main/assets/amiibo-LICENSE.txt`.
 

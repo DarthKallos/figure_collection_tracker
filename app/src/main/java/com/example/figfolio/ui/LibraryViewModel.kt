@@ -10,6 +10,7 @@ import com.example.figfolio.data.Figure
 import com.example.figfolio.data.FigureCsv
 import com.example.figfolio.data.TitleCase
 import com.example.figfolio.data.FigureStatus
+import com.example.figfolio.lookup.ProductSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,7 @@ data class Suggestions(
 class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = AppDatabase.get(app).figureDao()
-    private val prefs = app.getSharedPreferences("figfolio_prefs", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(ProductSearch.PREFS, Context.MODE_PRIVATE)
 
     private val _sort = MutableStateFlow(enumPref("sort", SortMode.NAME))
     val sort: StateFlow<SortMode> = _sort
@@ -76,6 +77,19 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     fun setCutOut(on: Boolean) {
         _cutOut.value = on
         prefs.edit().putBoolean("cut_out", on).apply()
+    }
+
+    private val _backupKey = MutableStateFlow(prefs.getString(ProductSearch.KEY_PREF, "").orEmpty())
+    /** The user's own UPCDatabase.org key, or blank to leave that database out. */
+    val backupKey: StateFlow<String> = _backupKey
+
+    /** Saves [key] if it works. Returns what went wrong, or null. */
+    suspend fun setBackupKey(key: String): String? {
+        val k = key.trim()
+        if (k.isNotEmpty()) ProductSearch.checkFallbackKey(k)?.let { return it }
+        _backupKey.value = k
+        prefs.edit().putString(ProductSearch.KEY_PREF, k).apply()
+        return null
     }
 
     /** Converts every name in the collection to Title Case. Returns how many changed. */

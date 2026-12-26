@@ -82,7 +82,7 @@ fun PicturePickerSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var found by remember { mutableStateOf<List<String>?>(null) }
+    var found by remember { mutableStateOf<PictureFinder.Found?>(null) }
     val failed = remember { mutableStateListOf<String>() }
     LaunchedEffect(Unit) { found = PictureFinder.find(context, figure) }
 
@@ -115,7 +115,7 @@ fun PicturePickerSheet(
 
     val photoPath = figure.photoPath
     val usingPhoto = photoPath != null && (figure.useOwnPhoto || figure.imageUrl.isNullOrBlank())
-    val online = (listOfNotNull(figure.imageUrl, originalImageUrl) + found.orEmpty())
+    val online = (listOfNotNull(figure.imageUrl, originalImageUrl) + found?.images.orEmpty())
         .filter { it.isNotBlank() && it !in failed }
         .distinct()
 
@@ -185,7 +185,7 @@ fun PicturePickerSheet(
             } else if (online.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "No pictures found online. Take a photo of your figure instead.",
+                        listOfNotNull("No pictures found online.", found?.problem, "You can take a photo of your figure instead.").joinToString(" "),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(24.dp),

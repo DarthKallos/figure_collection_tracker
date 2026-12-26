@@ -65,12 +65,12 @@ class LookupTest {
             {"title":"Naruto Mug","category":"Kitchen","upc":"1"},
             {"title":"Naruto Uzumaki","brand":"Banpresto","category":"Toys & Games > Toys > Action Figures","upc":"2",
              "images":["http://a.com/x.jpg"]}]}"""
-        val only = BarcodeDatabase.parse(body, onlyFigures = true).single()
+        val only = BarcodeDatabase.parse(body, onlyFigures = true)!!.single()
         assertEquals("Naruto Uzumaki", only.name)
         assertEquals("Banpresto", only.maker)
         assertEquals("https://a.com/x.jpg", only.images.single())
-        assertEquals(2, BarcodeDatabase.parse(body, onlyFigures = false).size)
-        assertTrue(BarcodeDatabase.parse("<html>", false).isEmpty())
+        assertEquals(2, BarcodeDatabase.parse(body, onlyFigures = false)!!.size)
+        assertNull(BarcodeDatabase.parse("<html>", false))
     }
 
     @Test fun pageWithProductData() {
