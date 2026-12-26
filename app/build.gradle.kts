@@ -13,9 +13,10 @@ android {
         applicationId = "com.example.figfolio"
         minSdk = 26
         targetSdk = 35
-        // The release workflow passes these in from the git tag (e.g. v1.2.0)
+        // The release workflow passes these in. Other builds use the number in version.txt.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("versionName") as String?) ?: "1.0.0"
+        versionName = (project.findProperty("versionName") as String?) 
+            ?: rootProject.file("version.txt").readText().trim()
 
         // The GitHub repository ("owner/name") the app checks for new releases.
         // Set it in gradle.properties (figfolio.githubRepo=...); the release workflow sets it automatically.

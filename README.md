@@ -61,7 +61,7 @@ than the installed version, the app offers to download its APK. The check doesn'
 sign in or send any data, and it does nothing if you're offline.
 
 ## Publishing updates
-Releases are built by GitHub Actions (`.github/workflows/release.yml`) when you push a version tag.
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when the number in `version.txt` changes.
 
 **One-time setup:** create a signing key and keep it safe. Android only installs an update
 if it's signed with the same key as the installed app.
@@ -74,12 +74,13 @@ In the repo, go to **Settings → Secrets and variables → Actions** and add:
 `FIGFOLIO_KEYSTORE_BASE64` (the base64 output), `FIGFOLIO_KEYSTORE_PASSWORD`,
 `FIGFOLIO_KEY_ALIAS` (`figfolio`) and `FIGFOLIO_KEY_PASSWORD`.
 
-**Each release:** on GitHub, open the **Actions** tab, choose **Release**, click **Run workflow**,
-and enter the new version number (e.g. `1.1.0`). Or from a terminal:
-```bash
-git tag v1.1.0
-git push origin v1.1.0
-```
+**Each release:** put the new number in `version.txt` (e.g. `1.2.0`) and what changed in
+`release-notes.md`, then push to `main`. GitHub tests, builds, signs and publishes it by itself.
+Changes that leave `version.txt` alone are built but not released.
+
+You can also start one by hand: open the **Actions** tab, choose **Release**, click **Run workflow**
+and enter the version number.
+
 A few minutes later the release appears with `Figfolio-1.1.0.apk` attached. Installed copies
 see it the next time they open.
 

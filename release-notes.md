@@ -1,0 +1,2 @@
+- Tick several search results and add them all at once.
+- Searching "zelda amiibo" now lists every amiibo from that game or series.
