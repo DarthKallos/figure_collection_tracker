@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -56,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.figfolio.BuildConfig
 import com.example.figfolio.data.FigureCsv
@@ -171,9 +168,6 @@ fun SettingsScreen(vm: LibraryViewModel, updateVm: UpdateViewModel, onBack: () -
                 }
             }
 
-            // ---- Lookup ----------------------------------------------------------
-            Section("Backup database") { BackupDatabase(vm) }
-
             // ---- Export ----------------------------------------------------------
             Section("Export and backup") {
                 Text(
@@ -278,7 +272,7 @@ fun SettingsScreen(vm: LibraryViewModel, updateVm: UpdateViewModel, onBack: () -
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Figure details from UPCitemdb, UPCDatabase.org if you add a key, web pages you share, and a built-in amiibo list from the AmiiboAPI " +
+                    "Figure details from UPCitemdb, web pages you share, and a built-in amiibo list from the AmiiboAPI " +
                         "project (© 2017 Nevin Vu, MIT license). Boxes and barcodes are read on your phone with " +
                         "Google ML Kit. Your collection is stored only on this device.",
                     style = MaterialTheme.typography.bodySmall,
@@ -309,62 +303,6 @@ fun SettingsScreen(vm: LibraryViewModel, updateVm: UpdateViewModel, onBack: () -
             },
             dismissButton = { TextButton(onClick = { confirmTitleCase = false }) { Text("Cancel") } },
         )
-    }
-}
-
-/** Lets the user add their own free key for a second product database. */
-@Composable
-private fun BackupDatabase(vm: LibraryViewModel) {
-    val saved by vm.backupKey.collectAsState()
-    var key by remember(saved) { mutableStateOf(saved) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    fun save(value: String) {
-        scope.launch {
-            checking = true
-            problem = vm.setBackupKey(value)
-            checking = false
-            if (problem == null) {
-                val done = if (value.isBlank()) "Key removed" else "The key works and is saved"
-                Toast.makeText(context, done, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    Text(
-        "When UPCitemdb reaches its limit or doesn't know a figure, Figfolio can ask UPCDatabase.org too. " +
-            "Make a free account there, create an API key, and paste it here. Its name searches don't include pictures.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = key,
-        onValueChange = { key = it.filterNot(Char::isWhitespace); problem = null },
-        label = { Text("UPCDatabase.org key") },
-        singleLine = true,
-        isError = problem != null,
-        supportingText = problem?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(enabled = !checking && key.isNotBlank() && key != saved, onClick = { save(key) }) {
-            Text(if (checking) "Checking…" else "Check and save")
-        }
-        if (saved.isNotBlank()) {
-            TextButton(enabled = !checking, onClick = { save("") }) { Text("Remove") }
-        } else {
-            TextButton(onClick = {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://upcdatabase.org/apikeys")))
-                }
-            }) { Text("Get a free key") }
-        }
     }
 }
 

@@ -18,18 +18,12 @@ internal object Web {
 
     private const val MAX_BYTES = 3_000_000
 
-    /** [bearer] is a key for services that need one. */
-    fun get(url: String, accept: String = "application/json", bearer: String? = null): Response = try {
+    fun get(url: String, accept: String = "application/json"): Response = try {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 12_000
         conn.setRequestProperty("User-Agent", "Figfolio/${BuildConfig.VERSION_NAME} (Android figure collection app)")
         conn.setRequestProperty("Accept", accept)
-        if (bearer != null) {
-            conn.setRequestProperty("Authorization", "Bearer $bearer")
-            // Never pass the key on to another site
-            conn.instanceFollowRedirects = false
-        }
         try {
             val code = conn.responseCode
             val headers = conn.headerFields.orEmpty()

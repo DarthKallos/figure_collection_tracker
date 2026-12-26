@@ -1,4 +1,4 @@
 - Figfolio remembers past lookups, so repeating a search or scan no longer uses up the daily limit.
 - When the database asks for a short pause, Figfolio waits and carries on by itself.
 - If a daily limit is reached, you're told which one and when it resets.
-- Optional: add a free UPCDatabase.org key in Settings as a backup database.
+- Removed the optional backup database that was briefly in 1.2.0.
