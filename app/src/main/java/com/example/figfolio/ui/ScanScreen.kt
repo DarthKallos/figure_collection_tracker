@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,7 +36,11 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -54,12 +59,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.figfolio.data.lineLabel
 import com.example.figfolio.data.Figure
+import com.example.figfolio.data.FigureStatus
 import com.example.figfolio.lookup.FigureCandidate
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
@@ -190,6 +199,16 @@ fun ScanScreen(
                     onQueryChange = { scanVm.query.value = it },
                     onSearch = { scanVm.search(query) },
                     onPick = { scanVm.openDraft(it, libraryVm.titleCase.value) },
+                    onAddSelected = { picked, status ->
+                        if (!saving) {
+                            saving = true
+                            scope.launch {
+                                libraryVm.insertAllNew(picked.map { it.toFigure().copy(status = status) })
+                                Toast.makeText(context, "Added ${figureCount(picked.size)}", Toast.LENGTH_SHORT).show()
+                                onSaved()
+                            }
+                        }
+                    },
                     onBarcode = scanBarcode,
                     onRetake = openCamera,
                     onManual = { scanVm.openDraft(null) },
@@ -304,10 +323,15 @@ private fun ResultsContent(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onPick: (FigureCandidate) -> Unit,
+    onAddSelected: (List<FigureCandidate>, FigureStatus) -> Unit,
     onBarcode: () -> Unit,
     onRetake: () -> Unit,
     onManual: () -> Unit,
 ) {
+    // Positions of the ticked results. A new search starts with nothing ticked.
+    var ticked by rememberSaveable(state.candidates) { mutableStateOf(listOf<Int>()) }
+    BackHandler(enabled = ticked.isNotEmpty()) { ticked = emptyList() }
+
     Column(Modifier.fillMaxSize().imePadding()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (photoPath != null) {
@@ -337,11 +361,23 @@ private fun ResultsContent(
             )
         }
         if (state.candidates.isNotEmpty()) {
-            Text(
-                "Tap the matching figure to review and save it",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (state.candidates.size == 1) "Tap the figure to review and save it"
+                    else "Tap one to review it, or tick several to add together",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                )
+                if (state.candidates.size > 1) {
+                    val all = ticked.size == state.candidates.size
+                    TextButton(onClick = { ticked = if (all) emptyList() else state.candidates.indices.toList() }) {
+                        Text(if (all) "Clear all" else "Select all")
+                    }
+                }
+            }
         }
 
         val context = LocalContext.current
@@ -350,7 +386,14 @@ private fun ResultsContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(state.candidates) { c -> CandidateCard(c) { onPick(c) } }
+            itemsIndexed(state.candidates) { i, c ->
+                CandidateCard(
+                    c,
+                    ticked = i in ticked,
+                    onTick = if (state.candidates.size > 1) ({ on -> ticked = if (on) ticked + i else ticked - i }) else null,
+                    onClick = { onPick(c) },
+                )
+            }
             if (query.isNotBlank() && !query.startsWith("http")) {
                 item {
                     TextButton(onClick = {
@@ -365,6 +408,12 @@ private fun ResultsContent(
             }
         }
 
+        if (ticked.isNotEmpty()) {
+            AddSelectedBar(ticked.size, onClear = { ticked = emptyList() }) { status ->
+                onAddSelected(ticked.sorted().map { state.candidates[it] }, status)
+            }
+            return@Column
+        }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,9 +426,17 @@ private fun ResultsContent(
 }
 
 @Composable
-private fun CandidateCard(c: FigureCandidate, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(10.dp)) {
+private fun CandidateCard(
+    c: FigureCandidate,
+    ticked: Boolean,
+    onTick: ((Boolean) -> Unit)?,
+    onClick: () -> Unit,
+) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Review", onClick = onClick),
+        colors = if (ticked) CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PictureOrPlaceholder(c.images.firstOrNull(), c.name, Modifier.size(width = 72.dp, height = 84.dp), compact = true)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -401,6 +458,40 @@ private fun CandidateCard(c: FigureCandidate, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (onTick != null) {
+                Checkbox(
+                    checked = ticked,
+                    onCheckedChange = onTick,
+                    modifier = Modifier.semantics { contentDescription = "Select ${c.name}" },
+                )
+            }
+        }
+    }
+}
+
+/** Shown while results are ticked. Adding asks which status to give them all. */
+@Composable
+private fun AddSelectedBar(count: Int, onClear: () -> Unit, onAdd: (FigureStatus) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(onClick = onClear) { Text("Clear") }
+        Box(Modifier.weight(1f)) {
+            Button(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Add ${figureCount(count)} as…")
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                FigureStatus.entries.forEach { status ->
+                    DropdownMenuItem(
+                        text = { Text(status.label) },
+                        leadingIcon = { StatusDot(status, 10) },
+                        onClick = { menu = false; onAdd(status) },
+                    )
+                }
             }
         }
     }

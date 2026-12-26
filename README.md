@@ -11,7 +11,9 @@ collection as a list, a gallery, or a lit display cabinet. It's built the same w
 - **Add from a web page.** Share a shop or database page from your browser to Figfolio, or paste its link into
   the search box. The name, maker, picture and barcode are read from the page when the site allows it.
 - **Add by name.** Searches UPCitemdb and a built-in list of all 258 amiibo figures, which works offline.
-- Nothing is added until you review the details and tap **Save**.
+- **Add several at once.** Tick results in the list, then add them all as Owned, Wanted or another status.
+  Searching `zelda amiibo` lists every amiibo from that game or series.
+- Tapping a single result opens it for review first, and it is only added when you tap **Save**.
 - **Three views:** list, gallery, and a shelf where figures are cut out of white product pictures
   so they stand on glass.
 - **Sort** by name, franchise, line (in number order), maker, or your own custom order.

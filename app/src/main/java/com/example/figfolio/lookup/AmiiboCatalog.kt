@@ -36,17 +36,21 @@ object AmiiboCatalog {
 
     private val filler = setOf("amiibo", "nintendo", "figure", "figures", "series", "the", "and", "of", "new", "japan", "import")
 
-    /** amiibo matching every meaningful word of the query, closest names first. */
+    /**
+     * amiibo matching every meaningful word of the query, closest names first.
+     * When the query says "amiibo", a game or series is enough ("zelda amiibo"), and
+     * "amiibo" alone lists them all. Otherwise a word must match the character.
+     */
     fun search(catalog: List<FigureCandidate>, query: String): List<FigureCandidate> {
+        val asked = query.contains("amiibo", ignoreCase = true)
         val words = words(query).filter { it !in filler }.distinct()
-        if (words.isEmpty()) return emptyList()
+        if (words.isEmpty()) return if (asked) catalog else emptyList()
         return catalog.mapNotNull { c ->
             val name = words(c.name.substringBeforeLast(" - ") + " " + c.character)
             val rest = words("${c.franchise.orEmpty()} ${c.line.orEmpty()}")
             val inName = words.count { it in name }
             val known = words.count { it in name || it in rest }
-            // At least one word must be the character; the rest can describe the game or series
-            if (inName == 0 || known < words.size) null else c to inName * 10 - name.distinct().size
+            if (known < words.size || (inName == 0 && !asked)) null else c to inName * 10 - name.distinct().size
         }.sortedByDescending { it.second }.map { it.first }
     }
 

@@ -197,6 +197,15 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
             figure.withTitleCase().copy(id = 0, customOrder = dao.nextOrder(), dateAdded = System.currentTimeMillis())
         )
 
+    /** Adds several search results at once, in the order given. */
+    suspend fun insertAllNew(figures: List<Figure>) {
+        val start = dao.nextOrder()
+        val now = System.currentTimeMillis()
+        dao.insertAll(figures.mapIndexed { i, f ->
+            f.withTitleCase().copy(id = 0, customOrder = start + i, dateAdded = now)
+        })
+    }
+
     /**
      * Saves a drag-and-drop arrangement. Works even when a filter is active:
      * the moved figures swap among the positions they already occupied, so figures

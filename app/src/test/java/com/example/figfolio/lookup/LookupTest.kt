@@ -42,7 +42,15 @@ class LookupTest {
 
     @Test fun amiiboNeedsTheCharacter() {
         assertTrue(AmiiboCatalog.search(amiibo, "Rem Nendoroid").isEmpty())
-        assertTrue(AmiiboCatalog.search(amiibo, "amiibo").isEmpty())
+        assertTrue(AmiiboCatalog.search(amiibo, "Metroid series").isEmpty().not()) // Metroid is also a character
+        assertTrue(AmiiboCatalog.search(amiibo, "splatoon").isEmpty())
+    }
+
+    @Test fun sayingAmiiboListsAWholeSeries() {
+        val splatoon = AmiiboCatalog.search(amiibo, "splatoon amiibo")
+        // Also finds the Inkling from the Smash Bros. series
+        assertEquals(amiibo.filter { "Splatoon" in "${it.franchise} ${it.line}" }.toSet(), splatoon.toSet())
+        assertEquals(amiibo.size, AmiiboCatalog.search(amiibo, "amiibo").size)
     }
 
     @Test fun barcodes() {

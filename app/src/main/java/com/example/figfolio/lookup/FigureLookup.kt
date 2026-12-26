@@ -23,7 +23,7 @@ object FigureLookup {
         val amiibo = AmiiboCatalog.search(AmiiboCatalog.all(context), query)
         // Searches by name are limited each day, so don't spend one when the answer is already here
         if (amiibo.isNotEmpty() && query.contains("amiibo", ignoreCase = true)) {
-            return@withContext LookupResult(amiibo.take(40))
+            return@withContext LookupResult(amiibo)
         }
         val products = BarcodeDatabase.byName(query)
         // Shop listings first: for most names the amiibo are the long shot

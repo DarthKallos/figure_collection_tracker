@@ -182,22 +182,9 @@ class ScanViewModel(
     /** Opens the review screen for a search result, or a blank figure for manual entry. */
     fun openDraft(candidate: FigureCandidate?, titleCase: Boolean = false) {
         draft.value = if (candidate != null) {
-            Figure(
-                name = if (titleCase) TitleCase.apply(candidate.name).ifEmpty { candidate.name } else candidate.name,
-                character = candidate.character,
-                franchise = candidate.franchise,
-                type = candidate.type,
-                line = candidate.line,
-                lineNumber = candidate.lineNumber,
-                maker = candidate.maker,
-                scale = candidate.scale,
-                barcode = candidate.barcode ?: barcode,
-                releaseDate = candidate.releaseDate,
-                description = candidate.description,
-                infoUrl = candidate.infoUrl,
-                imageUrl = candidate.images.firstOrNull(),
-                photoPath = photoPath,
-            )
+            candidate.toFigure(titleCase).let {
+                it.copy(barcode = it.barcode ?: barcode, photoPath = photoPath)
+            }
         } else {
             val text = query.value.trim()
             val link = PageReader.findLink(text)
@@ -233,3 +220,19 @@ class ScanViewModel(
         photoPath = newPath
     }
 }
+
+fun FigureCandidate.toFigure(titleCase: Boolean = false) = Figure(
+    name = if (titleCase) TitleCase.apply(name).ifEmpty { name } else name,
+    character = character,
+    franchise = franchise,
+    type = type,
+    line = line,
+    lineNumber = lineNumber,
+    maker = maker,
+    scale = scale,
+    barcode = barcode,
+    releaseDate = releaseDate,
+    description = description,
+    infoUrl = infoUrl,
+    imageUrl = images.firstOrNull(),
+)
