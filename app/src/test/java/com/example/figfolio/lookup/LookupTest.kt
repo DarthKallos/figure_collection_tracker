@@ -73,6 +73,21 @@ class LookupTest {
         assertNull(BarcodeDatabase.parse("<html>", false))
     }
 
+    @Test fun nameSearchKeepsFiguresWithoutACategory() {
+        val body = """{"items":[{"title":"Power Rangers Lightning Collection Zeo Gold Ranger","upc":"1"},
+            {"title":"Power Rangers T-Shirt","upc":"2"}]}"""
+        val c = BarcodeDatabase.parse(body, onlyFigures = true)!!.single()
+        assertEquals("Power Rangers Lightning Collection", c.line)
+        assertEquals("Hasbro", c.maker)
+    }
+
+    @Test fun lineNamesAreSearchedWithTheirBrand() {
+        assertEquals("Power Rangers Lightning Collection", BarcodeDatabase.searchText("Lightning Collection"))
+        assertEquals("Star Wars Black Series Luke", BarcodeDatabase.searchText("Star Wars Black Series Luke"))
+        assertEquals("Marvel Legends", BarcodeDatabase.searchText("Marvel Legends"))
+        assertEquals("Kakashi figure", BarcodeDatabase.searchText("Kakashi"))
+    }
+
     @Test fun pageWithProductData() {
         val html = """<html><head><title>x</title>
             <meta content="Shop &amp; Co" property='og:site_name'>

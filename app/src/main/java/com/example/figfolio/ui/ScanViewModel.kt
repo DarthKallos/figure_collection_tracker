@@ -26,7 +26,26 @@ sealed interface ScanState {
         val candidates: List<FigureCandidate>,
         val barcode: String?,
         val message: String?,
+        val more: More? = null,
+        /** Different for each search, but the same while more results are added to it. */
+        val searchId: Long = System.nanoTime(),
     ) : ScanState
+}
+
+/** The rest of a search that the database has more results for. */
+data class More(
+    val query: String,
+    val next: Int,
+    /** What's happening while results are loading, or null when nothing is. */
+    val loading: String? = null,
+    val problem: String? = null,
+)
+
+/** Adds newly loaded results after the ones already shown, whose positions must not change. */
+internal fun List<FigureCandidate>.plusNew(more: List<FigureCandidate>): List<FigureCandidate> {
+    fun FigureCandidate.id() = barcode ?: name
+    val shown = mapTo(HashSet()) { it.id() }
+    return this + more.filter { shown.add(it.id()) }
 }
 
 class ScanViewModel(
@@ -174,10 +193,47 @@ class ScanViewModel(
         state.value = ScanState.Results(
             result.candidates,
             null,
-            result.problem ?: if (result.candidates.isEmpty()) {
+            result.problem ?: if (result.candidates.isEmpty() && result.next > 0) {
+                "Nothing here looks like a figure yet. Show more, or try a more exact name."
+            } else if (result.candidates.isEmpty()) {
                 "No matches. Try just the character and line, like “Rem Nendoroid”."
             } else null,
+            more = if (result.next > 0) More(text, result.next) else null,
         )
+    }
+
+    /** Adds the next results to the list, or keeps going until there are no more when [all] is true. */
+    fun loadMore(all: Boolean) {
+        job?.cancel()
+        job = viewModelScope.launch {
+            do {
+                val more = (state.value as? ScanState.Results)?.more ?: return@launch
+                updateMore { it.copy(loading = "Loading more…", problem = null) }
+                val result = FigureLookup.more(app, more.query, more.next) { seconds ->
+                    updateMore { it.copy(loading = "The free database needs a pause. Continuing in $seconds s…") }
+                }
+                val shown = state.value as? ScanState.Results ?: return@launch
+                state.value = shown.copy(
+                    candidates = shown.candidates.plusNew(result.candidates),
+                    message = if (result.candidates.isEmpty()) shown.message else null,
+                    more = when {
+                        result.problem != null -> more.copy(loading = null, problem = result.problem)
+                        result.next > 0 -> More(more.query, result.next)
+                        else -> null
+                    },
+                )
+            } while (all && result.problem == null)
+        }
+    }
+
+    fun stopLoading() {
+        job?.cancel()
+        updateMore { it.copy(loading = null) }
+    }
+
+    private fun updateMore(change: (More) -> More) {
+        val shown = state.value as? ScanState.Results ?: return
+        state.value = shown.copy(more = shown.more?.let(change))
     }
 
     /** The last barcode read, kept so a figure added by name or by hand still gets it. */

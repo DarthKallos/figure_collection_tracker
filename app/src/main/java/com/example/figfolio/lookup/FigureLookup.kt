@@ -28,8 +28,12 @@ object FigureLookup {
         }
         val products = ProductSearch.get(context).byName(query, onWait)
         // Shop listings first: for most names the amiibo are the long shot
-        LookupResult(products.candidates + amiibo.take(12), products.problem)
+        LookupResult(products.candidates + amiibo.take(12), products.problem, products.next)
     }
+
+    /** Continues a [search] from its [LookupResult.next]. Each call uses one of the day's searches. */
+    suspend fun more(context: Context, query: String, next: Int, onWait: (Int) -> Unit = {}): LookupResult =
+        ProductSearch.get(context).moreByName(query, next, onWait)
 
     /** True for text that is only a barcode number (UPC or EAN/JAN). */
     fun isBarcode(text: String): Boolean {

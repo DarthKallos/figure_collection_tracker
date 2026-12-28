@@ -35,6 +35,32 @@ class ProductSearchTest {
         assertFalse(folder.root.listFiles()!!.single().readText().contains("SomeShop"))
     }
 
+    private fun page(name: String, next: Int) =
+        Web.Response(200, """{"code":"OK","total":3,"offset":$next,"items":[{"title":"$name figure","upc":"$name"}]}""")
+
+    @Test fun loadsPageByPageAndRemembersThem() = runBlocking {
+        answer = { if ("offset=20" in it) page("c", 0) else if ("offset=10" in it) page("b", 20) else page("a", 10) }
+        val s = search()
+        val first = s.byName("rem")
+        assertEquals(10, first.next)
+        assertEquals(20, s.moreByName("rem", 10).next)
+        // Searching again brings back both without asking, and carries on from there
+        val again = search().byName("Rem")
+        assertEquals(listOf("a figure", "b figure"), again.candidates.map { it.name })
+        assertEquals(20, again.next)
+        assertEquals(2, asked.size)
+        assertEquals(0, search().moreByName("rem", 20).next)
+    }
+
+    @Test fun limitWhileLoadingMore() = runBlocking {
+        answer = { if ("offset=" in it) dailyLimit else page("a", 10) }
+        val s = search()
+        s.byName("rem")
+        assertNotNull(s.moreByName("rem", 10).problem)
+        // The first results are still there, and so is the way to continue
+        assertEquals(10, s.byName("rem").next)
+    }
+
     @Test fun missesAreAskedAgainSooner() = runBlocking {
         answer = { nothing }
         val s = search()

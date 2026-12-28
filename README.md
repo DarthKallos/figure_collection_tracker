@@ -55,6 +55,8 @@ app/src/main/java/com/example/figfolio/
 ## Notes
 - **UPCitemdb limits:** the free service allows about 100 lookups a day, of which 20 can be searches by name.
   It also limits how many can be sent within a minute, so Figfolio waits for its turn when needed.
+- **More results:** a name search returns up to 10 products at a time. **Show more** loads the next batch and
+  **Load all** continues until the end or the daily limit. Each batch counts as one search.
 - **Remembered lookups:** answers are kept in the app's cache for 60 days (3 days if nothing was found), so repeating a
   search is free. Only text and picture links are kept, up to 300 answers or 5 MB, and the least recently used go first.
   The collection is stored separately and is never affected.

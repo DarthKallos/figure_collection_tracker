@@ -30,33 +30,57 @@ internal class ProductSearch(
 
     /** [onWait] is told how many seconds are left whenever a short-term limit has to pass first. */
     suspend fun byBarcode(code: String, onWait: (Int) -> Unit = {}): LookupResult =
-        find(Kind.BARCODE, code, BarcodeDatabase.lookupUrl(code), onWait)
+        find(Kind.BARCODE, code, BarcodeDatabase.lookupUrl(code), 0, onWait)
 
+    /** The first results for a name, along with any more that were loaded for it before. */
     suspend fun byName(query: String, onWait: (Int) -> Unit = {}): LookupResult {
-        val q = query.trim().replace(Regex("\\s+"), " ")
-        return find(Kind.NAME, q.lowercase(), BarcodeDatabase.searchUrl(q), onWait)
+        var result = moreByName(query, 0, onWait)
+        while (result.next > 0) {
+            val more = saved(Kind.NAME, nameKey(query, result.next), result.next)?.takeIf { it.fresh } ?: break
+            result = LookupResult((result.candidates + more.result.candidates).distinct(), next = more.result.next)
+        }
+        return result
     }
 
+    /** The results that continue from [offset], which is an earlier result's [LookupResult.next]. */
+    suspend fun moreByName(query: String, offset: Int, onWait: (Int) -> Unit = {}): LookupResult =
+        find(Kind.NAME, nameKey(query, offset), BarcodeDatabase.searchUrl(tidy(query), offset), offset, onWait)
+
+    private fun tidy(query: String) = query.trim().replace(Regex("\\s+"), " ")
+
+    private fun nameKey(query: String, offset: Int) = "${BarcodeDatabase.searchText(tidy(query)).lowercase()}@$offset"
+
     private suspend fun find(
-        kind: Kind, term: String, url: String, onWait: (Int) -> Unit,
+        kind: Kind, term: String, url: String, offset: Int, onWait: (Int) -> Unit,
     ): LookupResult = withContext(Dispatchers.IO) {
-        val key = "upcitemdb/$kind/$term"
-        val saved = cache.get(key)
-        if (saved != null && saved.fresh) return@withContext LookupResult(parse(kind, saved.body).orEmpty())
+        val saved = saved(kind, term, offset)
+        if (saved != null && saved.fresh) return@withContext saved.result
         val answer = ask(kind, url, onWait)
         val body = answer.body
         if (body != null) {
-            val found = if (body == NOTHING) emptyList() else parse(kind, body)
-                ?: return@withContext LookupResult(emptyList(), NOT_RESPONDING)
-            cache.put(key, body, empty = found.isEmpty())
-            return@withContext LookupResult(found)
+            val found = read(kind, body, offset) ?: return@withContext LookupResult(emptyList(), NOT_RESPONDING)
+            cache.put(cacheKey(kind, term), body, empty = found.candidates.isEmpty() && found.next == 0)
+            return@withContext found
         }
         // An old answer is better than none
-        val old = saved?.let { parse(kind, it.body) }.orEmpty()
-        if (old.isNotEmpty()) LookupResult(old) else LookupResult(emptyList(), answer.problem)
+        saved?.result?.takeIf { it.candidates.isNotEmpty() } ?: LookupResult(emptyList(), answer.problem)
     }
 
-    private fun parse(kind: Kind, body: String) = BarcodeDatabase.parse(body, onlyFigures = kind == Kind.NAME)
+    private class Saved(val result: LookupResult, val fresh: Boolean)
+
+    private fun saved(kind: Kind, term: String, offset: Int): Saved? {
+        val entry = cache.get(cacheKey(kind, term)) ?: return null
+        return read(kind, entry.body, offset)?.let { Saved(it, entry.fresh) }
+    }
+
+    private fun cacheKey(kind: Kind, term: String) = "upcitemdb/$kind/$term"
+
+    /** Null when [body] isn't an answer from the database. */
+    private fun read(kind: Kind, body: String, offset: Int): LookupResult? {
+        if (body == NOTHING) return LookupResult(emptyList())
+        val found = BarcodeDatabase.parse(body, onlyFigures = kind == Kind.NAME) ?: return null
+        return LookupResult(found, next = if (kind == Kind.NAME) BarcodeDatabase.nextOffset(body, offset) else 0)
+    }
 
     /** What the database said: an answer worth remembering, or a problem to tell the user about. */
     private class Answer(val body: String? = null, val problem: String? = null)

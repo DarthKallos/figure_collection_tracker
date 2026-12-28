@@ -13,13 +13,34 @@ object BarcodeDatabase {
 
     fun lookupUrl(code: String) = "$BASE/lookup?upc=${Web.enc(code)}"
 
-    fun searchUrl(query: String): String {
-        val q = if (mentionsFigure(query)) query else "$query figure"
-        return "$BASE/search?s=${Web.enc(q)}&match_mode=0&type=product"
+    /** [offset] is where to continue from, as given by [nextOffset]. */
+    fun searchUrl(query: String, offset: Int = 0): String {
+        val page = if (offset > 0) "&offset=$offset" else ""
+        return "$BASE/search?s=${Web.enc(searchText(query))}&match_mode=0&type=product$page"
     }
+
+    /** Helps the search along: line names on their own also match lots of unrelated products. */
+    internal fun searchText(query: String): String {
+        val brand = lineBrands.entries.firstOrNull { (line, _) -> query.contains(line, ignoreCase = true) }?.value
+        return when {
+            brand != null && !query.contains(brand, ignoreCase = true) -> "$brand $query"
+            brand != null || TitleParser.parse(query).line != null || mentionsFigure(query) -> query
+            else -> "$query figure"
+        }
+    }
+
+    private val lineBrands = mapOf("lightning collection" to "Power Rangers", "black series" to "Star Wars")
+
+    /** Where the next results start, or 0 when there are no more. */
+    fun nextOffset(body: String, current: Int): Int =
+        runCatching { JSONObject(body).optInt("offset") }.getOrDefault(0).takeIf { it > current } ?: 0
 
     private val figureWords = Regex(
         """(?i)\b(?:figures?|figurines?|amiibo|nendoroid|figma|figuarts|funko|pop!|statue|toys?|collectibles?|bobble-?heads?|model kits?|dolls?|parade|bust)""",
+    )
+
+    private val otherGoods = Regex(
+        """(?i)\b(?:t-?shirts?|shirts?|hoodies?|sweatshirts?|socks|hats?|apparel|clothing|costumes?|mugs?|cups?|kitchen|posters?|dvds?|blu-?rays?|movies|music|books?|comics?|paperback|hardcover|video games?|software|puzzles?|stickers?|decals?|backpacks?|luggage|bedding|blankets?|lamps?|lighting|jewelry|electronics|automotive|phone cases?)\b""",
     )
 
     fun mentionsFigure(text: String) = figureWords.containsMatchIn(text)
@@ -38,9 +59,10 @@ object BarcodeDatabase {
         return (0 until items.length()).mapNotNull { i ->
             val o = items.optJSONObject(i) ?: return@mapNotNull null
             val title = o.text("title") ?: return@mapNotNull null
-            // A name search also returns shirts, mugs and games
-            val looksRight = mentionsFigure("$title ${o.text("category").orEmpty()}")
-            if (onlyFigures && !looksRight) return@mapNotNull null
+            // A name search also returns shirts, mugs and games. Many figures have no category
+            // and don't say "figure", so only leave out what is clearly something else.
+            val about = "$title ${o.text("category").orEmpty()}"
+            if (onlyFigures && !mentionsFigure(about) && otherGoods.containsMatchIn(about)) return@mapNotNull null
             val parsed = TitleParser.parse(title, o.text("brand"))
             FigureCandidate(
                 name = title,

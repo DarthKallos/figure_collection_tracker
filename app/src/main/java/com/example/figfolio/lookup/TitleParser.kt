@@ -31,6 +31,7 @@ object TitleParser {
         Range(rx("""\bs\.?\s?h\.?\s?figuarts\b"""), "Action figure", "S.H.Figuarts", "Bandai"),
         Range(rx("""\bmarvel legends\b"""), "Action figure", "Marvel Legends", "Hasbro"),
         Range(rx("""\bblack series\b"""), "Action figure", "Star Wars: The Black Series", "Hasbro"),
+        Range(rx("""\blightning collection\b"""), "Action figure", "Power Rangers Lightning Collection", "Hasbro"),
         Range(rx("""\bmafex\b"""), "Action figure", "MAFEX", "Medicom Toy"),
         Range(rx("""\brevoltech\b"""), "Action figure", "Revoltech", "Kaiyodo"),
         Range(rx("""\bichiban\s*kuji\b"""), "Prize or budget figure", "Ichiban Kuji", "Bandai"),

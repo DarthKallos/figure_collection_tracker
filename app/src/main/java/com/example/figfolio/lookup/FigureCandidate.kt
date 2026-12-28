@@ -19,5 +19,12 @@ data class FigureCandidate(
     val source: String,
 )
 
-/** Search results, plus a note for the user when something went wrong or a limit was hit. */
-data class LookupResult(val candidates: List<FigureCandidate>, val problem: String? = null)
+/**
+ * Search results, plus a note for the user when something went wrong or a limit was hit.
+ * The database sends a few at a time: [next] is where the rest continue, or 0 when that's all.
+ */
+data class LookupResult(
+    val candidates: List<FigureCandidate>,
+    val problem: String? = null,
+    val next: Int = 0,
+)

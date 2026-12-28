@@ -212,6 +212,8 @@ fun ScanScreen(
                     onBarcode = scanBarcode,
                     onRetake = openCamera,
                     onManual = { scanVm.openDraft(null) },
+                    onMore = scanVm::loadMore,
+                    onStop = scanVm::stopLoading,
                 )
             }
         }
@@ -327,9 +329,11 @@ private fun ResultsContent(
     onBarcode: () -> Unit,
     onRetake: () -> Unit,
     onManual: () -> Unit,
+    onMore: (all: Boolean) -> Unit,
+    onStop: () -> Unit,
 ) {
     // Positions of the ticked results. A new search starts with nothing ticked.
-    var ticked by rememberSaveable(state.candidates) { mutableStateOf(listOf<Int>()) }
+    var ticked by rememberSaveable(state.searchId) { mutableStateOf(listOf<Int>()) }
     BackHandler(enabled = ticked.isNotEmpty()) { ticked = emptyList() }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -394,6 +398,9 @@ private fun ResultsContent(
                     onClick = { onPick(c) },
                 )
             }
+            state.more?.let { more ->
+                item(key = "more") { MoreResults(more, state.candidates.size, onMore, onStop) }
+            }
             if (query.isNotBlank() && !query.startsWith("http")) {
                 item {
                     TextButton(onClick = {
@@ -422,6 +429,40 @@ private fun ResultsContent(
             SmallAction(Icons.Default.CameraAlt, "Photo", onRetake, Modifier.weight(1f))
             SmallAction(Icons.Default.Edit, "Manual", onManual, Modifier.weight(1f))
         }
+    }
+}
+
+/** Under the results when the database has more of them. */
+@Composable
+private fun MoreResults(more: More, shown: Int, onMore: (all: Boolean) -> Unit, onStop: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (more.loading != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "$shown so far. ${more.loading}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onStop) { Text("Stop") }
+            }
+            return@Column
+        }
+        more.problem?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { onMore(false) }, modifier = Modifier.weight(1f)) { Text("Show more") }
+            OutlinedButton(onClick = { onMore(true) }, modifier = Modifier.weight(1f)) { Text("Load all") }
+        }
+        Text(
+            "Results come up to 10 at a time, and each batch uses one of your 20 free name searches a day. " +
+                "Loaded results are remembered.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

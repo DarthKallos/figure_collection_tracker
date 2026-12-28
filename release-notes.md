@@ -1,4 +1,3 @@
-- Figfolio remembers past lookups, so repeating a search or scan no longer uses up the daily limit.
-- When the database asks for a short pause, Figfolio waits and carries on by itself.
-- If a daily limit is reached, you're told which one and when it resets.
-- Removed the optional backup database that was briefly in 1.2.0.
+- Name searches can now show many more results: tap Show more, or Load all to keep going.
+- Fewer figures are left out of the results by mistake.
+- Searching for "Lightning Collection" or "Black Series" now includes the brand name, to skip unrelated products.
